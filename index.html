@@ -1,0 +1,686 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Palette, 
+  Upload, 
+  MessageCircle, 
+  Phone, 
+  Mail, 
+  Globe, 
+  Check, 
+  ArrowRight, 
+  Loader2, 
+  Menu, 
+  X, 
+  Image as ImageIcon,
+  Brush,
+  Home,
+  Send
+} from 'lucide-react';
+
+// --- Configuration & Constants ---
+const apiKey = "AIzaSyAnjpjtGmv3Y0QTYDRLv8UnMZnb4LAsLng"; // API Key environment tarafından sağlanır
+
+const BRAND_COLORS = {
+  purple: '#3b0764', // Deep purple from logo
+  gold: '#ca8a04',   // Gold from logo
+  white: '#ffffff',
+  bg: '#fdfbf7'      // Warm off-white
+};
+
+// --- Translations ---
+const TRANSLATIONS = {
+  fr: {
+    nav: { home: "Accueil", services: "Services", simulator: "Simulateur IA", contact: "Contact" },
+    hero: {
+      title: "L'Art de la Rénovation",
+      subtitle: "Peinture, décoration et rénovation de qualité en France.",
+      cta: "Demander un Devis",
+      secondaryCta: "Essayer le Simulateur"
+    },
+    services: {
+      title: "Nos Services",
+      p1: "Peinture Intérieure & Extérieure",
+      p2: "Pose de Papier Peint",
+      p3: "Rénovation Complète",
+      p4: "Décoration & Conseils Couleurs"
+    },
+    simulator: {
+      title: "Visualisez Votre Intérieur",
+      step1: "1. Téléchargez une photo de votre pièce",
+      step2: "2. Décrivez le changement (ex: murs bleu ciel)",
+      btn: "Générer le nouveau look",
+      placeholder: "Décrivez la couleur ou le style...",
+      loading: "L'IA travaille sur votre design..."
+    },
+    chat: {
+      title: "Assistant IRIS",
+      placeholder: "Posez votre question...",
+      welcome: "Bonjour ! Je suis l'assistant virtuel d'IRIS Bâtiment. Comment puis-je vous aider pour vos travaux ?"
+    },
+    contact: {
+      title: "Contactez-nous",
+      desc: "M. SARITAS à votre service.",
+      address: "Bordeaux, France" // Örnek lokasyon
+    }
+  },
+  tr: {
+    nav: { home: "Anasayfa", services: "Hizmetler", simulator: "AI Simülatör", contact: "İletişim" },
+    hero: {
+      title: "Yenileme Sanatı",
+      subtitle: "Fransa'da kaliteli boya, dekorasyon ve tadilat hizmetleri.",
+      cta: "Teklif Alın",
+      secondaryCta: "Simülatörü Dene"
+    },
+    services: {
+      title: "Hizmetlerimiz",
+      p1: "İç ve Dış Cephe Boyama",
+      p2: "Duvar Kağıdı Uygulama",
+      p3: "Tam Kapsamlı Tadilat",
+      p4: "Dekorasyon ve Renk Danışmanlığı"
+    },
+    simulator: {
+      title: "Evinizi Görselleştirin",
+      step1: "1. Odanızın fotoğrafını yükleyin",
+      step2: "2. Değişikliği tarif edin (örn: duvarları açık gri yap)",
+      btn: "Yeni Görünümü Oluştur",
+      placeholder: "Renk veya stil tarif edin...",
+      loading: "Yapay zeka tasarımınızı hazırlıyor..."
+    },
+    chat: {
+      title: "IRIS Asistan",
+      placeholder: "Sorunuzu yazın...",
+      welcome: "Merhaba! Ben IRIS Bâtiment sanal asistanıyım. Boya ve tadilat işlerinizde size nasıl yardımcı olabilirim?"
+    },
+    contact: {
+      title: "Bize Ulaşın",
+      desc: "M. SARITAS hizmetinizde.",
+      address: "Bordeaux, Fransa"
+    }
+  },
+  en: {
+    nav: { home: "Home", services: "Services", simulator: "AI Simulator", contact: "Contact" },
+    hero: {
+      title: "The Art of Renovation",
+      subtitle: "Quality painting, decoration, and renovation services in France.",
+      cta: "Get a Quote",
+      secondaryCta: "Try Simulator"
+    },
+    services: {
+      title: "Our Services",
+      p1: "Interior & Exterior Painting",
+      p2: "Wallpaper Installation",
+      p3: "Complete Renovation",
+      p4: "Decoration & Color Consulting"
+    },
+    simulator: {
+      title: "Visualize Your Interior",
+      step1: "1. Upload a photo of your room",
+      step2: "2. Describe the change (e.g., pastel green walls)",
+      btn: "Generate New Look",
+      placeholder: "Describe color or style...",
+      loading: "AI is working on your design..."
+    },
+    chat: {
+      title: "IRIS Assistant",
+      placeholder: "Type your question...",
+      welcome: "Hello! I am the IRIS Bâtiment virtual assistant. How can I help with your renovation project?"
+    },
+    contact: {
+      title: "Contact Us",
+      desc: "M. SARITAS at your service.",
+      address: "Bordeaux, France"
+    }
+  }
+};
+
+// --- Components ---
+
+// --- IMAGE LOGO COMPONENT ---
+// KULLANIM TALİMATI:
+// 1. Kendi logo dosyanızın adını 'logo.jpeg' (veya png) yapın.
+// 2. Bu dosyayı projenizin 'public' klasörüne koyun.
+const Logo = () => {
+  const [imgError, setImgError] = useState(false);
+
+  return (
+    <div className="flex items-center gap-3">
+      {!imgError ? (
+        <img 
+          src="logo.jpeg" 
+          alt="IRIS Bâtiment Logo" 
+          className="h-20 w-auto object-contain"
+          onError={() => setImgError(true)}
+        />
+      ) : (
+        // Resim dosyası bulunamazsa (henüz yüklemediyseniz) bu geçici metin görünür
+        <div className="flex flex-col items-start border-2 border-dashed border-red-300 p-2 rounded bg-red-50">
+          <span className="text-xs text-red-500 font-bold">Logo Dosyası Yok</span>
+          <h1 className="text-2xl font-extrabold text-[#3b0764] leading-none">IRIS</h1>
+          <span className="text-xs font-bold text-[#ca8a04]">BÂTIMENT</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const LanguageSwitcher = ({ current, setLang }) => (
+  <div className="flex gap-2 bg-gray-100 p-1 rounded-full">
+    {['fr', 'tr', 'en'].map((lang) => (
+      <button
+        key={lang}
+        onClick={() => setLang(lang)}
+        className={`px-2 py-1 text-xs font-bold rounded-full transition-colors ${
+          current === lang ? 'bg-indigo-900 text-white shadow' : 'text-gray-500 hover:text-indigo-900'
+        }`}
+      >
+        {lang.toUpperCase()}
+      </button>
+    ))}
+  </div>
+);
+
+// --- AI Service Functions ---
+
+const generateImageEdit = async (base64Image, prompt, lang) => {
+  try {
+    const fullPrompt = `You are an interior design AI. The user wants to change this room. Instruction: ${prompt}. Maintain the structure of the room, realistic lighting, and high quality.`;
+    
+    // Using gemini-2.5-flash-image-preview for editing capabilities
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: fullPrompt },
+              { inlineData: { mimeType: "image/jpeg", data: base64Image } }
+            ]
+          }],
+          generationConfig: {
+            responseModalities: ["IMAGE"] 
+          }
+        })
+      }
+    );
+
+    if (!response.ok) throw new Error('API Error');
+    const data = await response.json();
+    const resultBase64 = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+    
+    if (!resultBase64) throw new Error('No image generated');
+    return resultBase64;
+
+  } catch (error) {
+    console.error("Image gen error:", error);
+    return null;
+  }
+};
+
+const chatWithAI = async (history, message, lang) => {
+  try {
+    const systemInstruction = `You are a helpful assistant for 'IRIS Bâtiment', a painting and renovation company in France managed by M. SARITAS. 
+    You speak ${lang === 'tr' ? 'Turkish' : lang === 'fr' ? 'French' : 'English'}.
+    Services: Painting, wallpaper, renovation. 
+    Phone: +33 7 49 79 73 73. Email: irisbatiment33@gmail.com.
+    Be polite, professional, and concise.`;
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: message }] }],
+          systemInstruction: { parts: [{ text: systemInstruction }] }
+        })
+      }
+    );
+
+    const data = await response.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Error";
+  } catch (error) {
+    return "Connection error. Please try again.";
+  }
+};
+
+export default function App() {
+  const [lang, setLang] = useState('fr');
+  const t = TRANSLATIONS[lang];
+  const [activeTab, setActiveTab] = useState('home');
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // --- Image Sim State ---
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [generatedImage, setGeneratedImage] = useState(null);
+  const [imagePrompt, setImagePrompt] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const fileInputRef = useRef(null);
+
+  // --- Chat State ---
+  const [chatOpen, setChatOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [inputMsg, setInputMsg] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    // Reset chat welcome msg when lang changes
+    setMessages([{ role: 'bot', text: t.chat.welcome }]);
+  }, [lang]);
+
+  useEffect(() => {
+    if (chatOpen && chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, chatOpen]);
+
+  // Image Handlers
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSelectedImage(reader.result.split(',')[1]); // Keep only base64 data
+        setGeneratedImage(null);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (!selectedImage || !imagePrompt) return;
+    setIsGenerating(true);
+    const result = await generateImageEdit(selectedImage, imagePrompt, lang);
+    if (result) {
+      setGeneratedImage(result);
+    } else {
+      alert("Error generating image. Please try again.");
+    }
+    setIsGenerating(false);
+  };
+
+  // Chat Handlers
+  const handleSendChat = async () => {
+    if (!inputMsg.trim()) return;
+    const newMsg = { role: 'user', text: inputMsg };
+    setMessages(prev => [...prev, newMsg]);
+    setInputMsg('');
+    setIsTyping(true);
+
+    const reply = await chatWithAI(messages, inputMsg, lang);
+    setMessages(prev => [...prev, { role: 'bot', text: reply }]);
+    setIsTyping(false);
+  };
+
+  // Render Helpers
+  const renderNav = () => (
+    <nav className="bg-white shadow-md sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between h-24 items-center">
+          <div className="flex-shrink-0 cursor-pointer" onClick={() => setActiveTab('home')}>
+            <Logo />
+          </div>
+          
+          {/* Desktop Nav */}
+          <div className="hidden md:flex space-x-8 items-center">
+            {Object.keys(t.nav).map((key) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={`text-gray-700 hover:text-indigo-900 px-3 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === key ? 'text-indigo-900 font-bold border-b-2 border-yellow-500' : ''}`}
+              >
+                {t.nav[key]}
+              </button>
+            ))}
+            <LanguageSwitcher current={lang} setLang={setLang} />
+          </div>
+
+          {/* Mobile Menu Button */}
+          <div className="md:hidden flex items-center gap-4">
+            <LanguageSwitcher current={lang} setLang={setLang} />
+            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="text-gray-700 hover:text-indigo-900">
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      {isMenuOpen && (
+        <div className="md:hidden bg-white border-t">
+          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+            {Object.keys(t.nav).map((key) => (
+              <button
+                key={key}
+                onClick={() => { setActiveTab(key); setIsMenuOpen(false); }}
+                className="text-gray-700 hover:text-indigo-900 block px-3 py-2 rounded-md text-base font-medium w-full text-left"
+              >
+                {t.nav[key]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#fdfbf7] font-sans text-slate-800">
+      {renderNav()}
+
+      {/* --- HOME SECTION --- */}
+      {activeTab === 'home' && (
+        <div className="animate-in fade-in duration-500">
+          <div className="relative bg-indigo-900 text-white overflow-hidden">
+            <div className="absolute inset-0 opacity-20 bg-[url('https://images.unsplash.com/photo-1562663474-d771810787e2?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center" />
+            <div className="relative max-w-7xl mx-auto py-24 px-4 sm:px-6 lg:px-8 flex flex-col items-center text-center">
+              <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-white mb-6 drop-shadow-lg flex flex-col md:flex-row items-center gap-4">
+                <span className="text-yellow-400">IRIS</span> BÂTIMENT
+              </h1>
+              <p className="mt-4 max-w-2xl text-xl text-indigo-100">
+                {t.hero.subtitle}
+              </p>
+              <div className="mt-10 flex gap-4 flex-col sm:flex-row">
+                <button 
+                  onClick={() => setActiveTab('contact')}
+                  className="px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-900 bg-yellow-400 hover:bg-yellow-500 md:py-4 md:text-lg shadow-lg transform hover:scale-105 transition-all"
+                >
+                  {t.hero.cta}
+                </button>
+                <button 
+                  onClick={() => setActiveTab('simulator')}
+                  className="px-8 py-3 border-2 border-white text-base font-medium rounded-md text-white hover:bg-white hover:text-indigo-900 md:py-4 md:text-lg transition-all"
+                >
+                  {t.hero.secondaryCta}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Services Preview */}
+          <div className="py-16 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div className="p-6 bg-slate-50 rounded-xl hover:shadow-lg transition-shadow border border-slate-100">
+                  <Brush className="w-10 h-10 text-indigo-600 mb-4" />
+                  <h3 className="text-xl font-bold mb-2">{t.services.p1}</h3>
+                  <p className="text-gray-600">Peinture de haute qualité, finitions soignées.</p>
+                </div>
+                <div className="p-6 bg-slate-50 rounded-xl hover:shadow-lg transition-shadow border border-slate-100">
+                  <ImageIcon className="w-10 h-10 text-yellow-600 mb-4" />
+                  <h3 className="text-xl font-bold mb-2">{t.services.p2}</h3>
+                  <p className="text-gray-600">Pose professionnelle de papiers peints modernes.</p>
+                </div>
+                <div className="p-6 bg-slate-50 rounded-xl hover:shadow-lg transition-shadow border border-slate-100">
+                  <Home className="w-10 h-10 text-green-600 mb-4" />
+                  <h3 className="text-xl font-bold mb-2">{t.services.p3}</h3>
+                  <p className="text-gray-600">Transformation complète de votre espace de vie.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- SERVICES SECTION --- */}
+      {activeTab === 'services' && (
+        <div className="max-w-7xl mx-auto py-16 px-4 sm:px-6 lg:px-8 animate-in slide-in-from-bottom-4 duration-500">
+          <h2 className="text-3xl font-extrabold text-indigo-900 mb-12 text-center border-b pb-4 border-yellow-400 inline-block w-full">
+            {t.services.title}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+            {[
+              { title: t.services.p1, img: "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?q=80&w=800" },
+              { title: t.services.p2, img: "https://images.unsplash.com/photo-1615529182904-14819c35db37?q=80&w=800" },
+              { title: t.services.p3, img: "https://images.unsplash.com/photo-1503387762-592deb58ef4e?q=80&w=800" },
+              { title: t.services.p4, img: "https://images.unsplash.com/photo-1556020685-ae41abfc9365?q=80&w=800" }
+            ].map((service, idx) => (
+              <div key={idx} className="group relative rounded-2xl overflow-hidden shadow-xl aspect-video">
+                <img src={service.img} alt={service.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                <div className="absolute inset-0 bg-gradient-to-t from-indigo-950/90 to-transparent flex items-end p-6">
+                  <div className="flex items-center gap-3">
+                    <Check className="text-yellow-400" />
+                    <h3 className="text-2xl font-bold text-white">{service.title}</h3>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* --- SIMULATOR SECTION --- */}
+      {activeTab === 'simulator' && (
+        <div className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 animate-in zoom-in-95 duration-500">
+          <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+            <div className="bg-gradient-to-r from-indigo-900 via-purple-800 to-indigo-900 p-8 text-white text-center">
+              <h2 className="text-3xl font-bold mb-2 flex items-center justify-center gap-2">
+                <Palette className="w-8 h-8 text-yellow-400" />
+                {t.simulator.title}
+              </h2>
+              <p className="opacity-90">Powered by Gemini AI</p>
+            </div>
+            
+            <div className="p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Left Column: Controls */}
+              <div className="space-y-6">
+                <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t.simulator.step1}</label>
+                  <div 
+                    onClick={() => fileInputRef.current.click()}
+                    className="border-2 border-dashed border-indigo-300 rounded-lg p-8 flex flex-col items-center justify-center cursor-pointer hover:bg-indigo-50 transition-colors"
+                  >
+                    <Upload className="h-10 w-10 text-indigo-400 mb-2" />
+                    <span className="text-indigo-600 font-medium">Click to upload image</span>
+                    <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t.simulator.step2}</label>
+                  <textarea
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    rows="3"
+                    placeholder={t.simulator.placeholder}
+                    value={imagePrompt}
+                    onChange={(e) => setImagePrompt(e.target.value)}
+                  ></textarea>
+                </div>
+
+                <button
+                  onClick={handleGenerate}
+                  disabled={!selectedImage || !imagePrompt || isGenerating}
+                  className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 shadow-lg transition-all ${
+                    !selectedImage || !imagePrompt || isGenerating
+                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white hover:from-yellow-600 hover:to-yellow-700'
+                  }`}
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="animate-spin" />
+                      {t.simulator.loading}
+                    </>
+                  ) : (
+                    <>
+                      <Palette className="w-5 h-5" />
+                      {t.simulator.btn}
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Right Column: Preview */}
+              <div className="bg-gray-100 rounded-xl min-h-[400px] flex items-center justify-center relative overflow-hidden border border-gray-200">
+                {!selectedImage && (
+                  <div className="text-gray-400 flex flex-col items-center">
+                    <ImageIcon className="w-16 h-16 mb-2 opacity-50" />
+                    <span>Preview Area</span>
+                  </div>
+                )}
+                
+                {selectedImage && !generatedImage && !isGenerating && (
+                  <img 
+                    src={`data:image/jpeg;base64,${selectedImage}`} 
+                    className="w-full h-full object-contain" 
+                    alt="Original Upload" 
+                  />
+                )}
+
+                {isGenerating && (
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center z-10">
+                    <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mb-4" />
+                    <p className="text-indigo-900 font-semibold animate-pulse">Designing...</p>
+                  </div>
+                )}
+
+                {generatedImage && (
+                  <div className="relative w-full h-full">
+                     <img 
+                      src={`data:image/jpeg;base64,${generatedImage}`} 
+                      className="w-full h-full object-contain" 
+                      alt="Generated Design" 
+                    />
+                    <div className="absolute bottom-4 right-4">
+                      <span className="bg-green-500 text-white text-xs px-2 py-1 rounded shadow">AI Generated</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- CONTACT SECTION --- */}
+      {activeTab === 'contact' && (
+        <div className="max-w-4xl mx-auto py-16 px-4 animate-in fade-in duration-500">
+          <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+            <div className="bg-indigo-900 p-12 text-white flex flex-col items-center text-center relative overflow-hidden">
+               {/* Decorative Rainbow Circles in Background */}
+               <div className="absolute -top-10 -left-10 w-40 h-40 rounded-full border-4 border-yellow-500/20"></div>
+               <div className="absolute top-10 -left-20 w-40 h-40 rounded-full border-4 border-green-500/20"></div>
+               <div className="absolute -bottom-10 -right-10 w-60 h-60 rounded-full border-4 border-purple-500/20"></div>
+
+              <div className="relative z-10 w-full max-w-3xl">
+                <h3 className="text-3xl font-bold mb-6">{t.contact.title}</h3>
+                <p className="text-indigo-200 mb-10 text-lg">{t.contact.desc}</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="flex flex-col items-center gap-3 p-6 bg-indigo-800/40 rounded-xl border border-indigo-700/50 backdrop-blur-sm hover:bg-indigo-800/60 transition-colors">
+                    <div className="p-3 bg-indigo-700 rounded-full shadow-lg mb-2">
+                      <Phone className="w-6 h-6 text-yellow-400" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-indigo-300 mb-1 uppercase tracking-widest font-semibold">Télephone</p>
+                      <p className="font-bold text-lg">+33 7 49 79 73 73</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center gap-3 p-6 bg-indigo-800/40 rounded-xl border border-indigo-700/50 backdrop-blur-sm hover:bg-indigo-800/60 transition-colors">
+                    <div className="p-3 bg-indigo-700 rounded-full shadow-lg mb-2">
+                      <Mail className="w-6 h-6 text-yellow-400" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-indigo-300 mb-1 uppercase tracking-widest font-semibold">Email</p>
+                      <p className="font-bold text-lg break-all">irisbatiment33@gmail.com</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center gap-3 p-6 bg-indigo-800/40 rounded-xl border border-indigo-700/50 backdrop-blur-sm hover:bg-indigo-800/60 transition-colors">
+                    <div className="p-3 bg-indigo-700 rounded-full shadow-lg mb-2">
+                      <Globe className="w-6 h-6 text-yellow-400" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-indigo-300 mb-1 uppercase tracking-widest font-semibold">Adresse</p>
+                      <p className="font-bold text-lg">{t.contact.address}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- FOOTER --- */}
+      <footer className="bg-gray-900 text-white py-8 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 text-center">
+          <div className="flex justify-center mb-4">
+            <Logo />
+          </div>
+          <p className="text-gray-400 mb-2">Peinture & Rénovation - M. SARITAS</p>
+          <p className="text-gray-500 text-sm">© 2024 IRIS Bâtiment. Tous droits réservés.</p>
+        </div>
+      </footer>
+
+      {/* --- AI CHATBOT WIDGET --- */}
+      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+        {chatOpen && (
+          <div className="bg-white rounded-2xl shadow-2xl mb-4 w-80 md:w-96 overflow-hidden border border-gray-200 animate-in slide-in-from-bottom-10 fade-in duration-300 flex flex-col h-[500px]">
+            {/* Chat Header */}
+            <div className="bg-indigo-900 p-4 text-white flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
+                <span className="font-bold">{t.chat.title}</span>
+              </div>
+              <button onClick={() => setChatOpen(false)} className="hover:text-gray-300"><X size={18} /></button>
+            </div>
+            
+            {/* Chat Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
+              {messages.map((m, i) => (
+                <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[80%] p-3 rounded-2xl text-sm ${m.role === 'user' ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white text-gray-800 border shadow-sm rounded-tl-none'}`}>
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+              {isTyping && (
+                <div className="flex justify-start">
+                  <div className="bg-white p-3 rounded-2xl border shadow-sm rounded-tl-none flex gap-1">
+                    <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></span>
+                    <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-100"></span>
+                    <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-200"></span>
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Chat Input */}
+            <div className="p-3 bg-white border-t flex gap-2">
+              <input
+                type="text"
+                value={inputMsg}
+                onChange={(e) => setInputMsg(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendChat()}
+                placeholder={t.chat.placeholder}
+                className="flex-1 p-2 border rounded-full focus:outline-none focus:border-indigo-500 text-sm"
+              />
+              <button 
+                onClick={handleSendChat}
+                className="bg-indigo-900 text-white p-2 rounded-full hover:bg-indigo-800 transition-colors"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Toggle Button */}
+        <button
+          onClick={() => setChatOpen(!chatOpen)}
+          className="bg-indigo-900 hover:bg-indigo-800 text-white p-4 rounded-full shadow-lg transition-transform hover:scale-110 flex items-center justify-center group"
+        >
+          {chatOpen ? <X size={28} /> : <MessageCircle size={28} />}
+          {!chatOpen && (
+            <span className="absolute right-full mr-3 bg-white text-indigo-900 px-3 py-1 rounded-lg text-sm font-bold shadow-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+              {t.chat.title}
+            </span>
+          )}
+        </button>
+      </div>
+
+    </div>
+  );
+}
